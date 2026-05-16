@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>SISTEMA ELITE 7.0 | RORSCHACH EXPERT | DR. PEREYRA</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root { --neo: #00FFFF; --bg: #000; --glow: 0 0 15px #00FFFF; --font: 'Courier New', monospace; }
+        body { background: var(--bg); color: #fff; font-family: var(--font); margin: 0; overflow: hidden; }
+        #app-container { width: 98vw; height: 96vh; border: 2px solid var(--neo); margin: 2vh auto; display: flex; flex-direction: column; box-shadow: var(--glow); }
+        header { padding: 10px 25px; border-bottom: 1px solid #222; display: flex; justify-content: space-between; align-items: center; background: #050505; }
+        .id-bar { padding: 10px 25px; background: #0a0a0a; border-bottom: 1px solid #1a1a1a; display: grid; grid-template-columns: 2fr 0.6fr 1fr 2fr; gap: 15px; }
+        .campo-id { display: flex; flex-direction: column; }
+        label { color: var(--neo); font-size: 8px; text-transform: uppercase; margin-bottom: 4px; }
+        input, textarea, select { background: #000; color: #fff; border: 1px solid #333; padding: 6px; font-family: var(--font); font-size: 11px; outline: none; }
+        #main-layout { display: grid; grid-template-columns: 180px 1fr; flex-grow: 1; overflow: hidden; }
+        .sidebar { border-right: 1px solid #222; padding: 10px; display: flex; flex-direction: column; gap: 5px; background: #050505; }
+        .btn-lamina { background: #000; color: #aaa; border: 1px solid #333; padding: 10px; text-align: left; cursor: pointer; font-size: 10px; }
+        .btn-active { color: var(--neo); border-color: var(--neo); box-shadow: inset 0 0 5px var(--neo); }
+        #workspace { padding: 20px; overflow-y: auto; }
+        
+        /* BLOQUE CRITICO: HINTS Y FICHA GUIA VISIBLES */
+        .panel-tecnico-soporte { background: #051010; border: 1px dashed var(--neo); padding: 12px; margin-bottom: 15px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+        .col-guia { border-right: 1px solid #1a3a3a; padding-right: 15px; }
+        .col-hints { color: #00dada; font-size: 10px; }
+        .txt-guia { font-size: 10px; line-height: 1.4; margin-top: 5px; }
+        .item-hint { border-left: 2px solid var(--neo); padding-left: 8px; margin-bottom: 5px; font-style: italic; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #222; padding: 6px; text-align: center; font-size: 10px; }
+        th { color: var(--neo); background: #0a0a0a; font-size: 8px; }
+        .td-input { background: transparent; border: none; color: #fff; text-align: center; width: 100%; font-family: var(--font); outline: none; }
+        .footer-actions { padding: 10px 25px; border-top: 1px solid #222; display: flex; justify-content: flex-end; gap: 10px; background: #050505; }
+        .btn-ia { background: #002222; color: var(--neo); border: 1px solid var(--neo); padding: 10px 20px; cursor: pointer; font-weight: bold; font-size: 11px; }
+        .btn-pdf { background: #fff; color: #000; border: none; padding: 10px 20px; cursor: pointer; font-weight: bold; font-size: 11px; }
+        /* Tooltip para los encabezados de la tabla (Hints Toplist) */
+        th[data-hint] {
+            cursor: help;
+            position: relative;
+        }
+
+        th[data-hint]:hover::after {
+            content: attr(data-hint);
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #111;
+            color: #00FFFF;
+            border: 1px solid #00FFFF;
+            padding: 10px;
+            width: 250px;
+            z-index: 1000;
+            font-size: 10px;
+            text-transform: none;
+            font-weight: normal;
+            box-shadow: 0 0 15px #000;
+            border-radius: 4px;
+            white-space: normal;
+            line-height: 1.3;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <header>
+        <div style="color:var(--neo); font-size:16px; font-weight:bold; letter-spacing:1px;">RORSCHACH ELITE 7.0 | DEPARTAMENTO DE PSICODIAGNÓSTICO</div>
+        <div style="text-align:right;"><span style="font-size:9px; color:#666;">DR. Y MGTER. RUBÉN M. PEREYRA</span></div>
+    </header>
+
+    <div class="id-bar">
+        <div class="campo-id"><label>Paciente</label><input type="text" id="pac-name" placeholder="Nombre completo"></div>
+        <div class="campo-id"><label>Edad</label><input type="text" id="pac-age"></div>
+        <div class="campo-id"><label>DNI</label><input type="text" id="pac-dni"></div>
+        <div class="campo-id"><label>Administrador</label><input type="text" id="admin-name" value="DR. RUBÉN M. PEREYRA"></div>
+    </div>
+
+    <div id="main-layout">
+        <div class="sidebar" id="sidebar-laminas"></div>
+        <div id="workspace"></div>
+    </div>
+
+    <div class="footer-actions">
+        <button class="btn-ia" onclick="ejecutarAnalisisIA(true)">✨ INTERPRETAR IA (CONVERGENCIA)</button>
+        <button class="btn-pdf" onclick="abrirVisorPDFElite()">📥 GENERAR INFORME PDF</button>
+    </div>
+</div>
+
+<script>
+    const laminas = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+    let currentIdx = 0;
+    const state = { data: {} };
+
+    const motorTecnico = {
+        'I': {
+            guia: "ADMINISTRACIÓN: '¿Qué podría ser esto?'. Propicie producción inicial sin presionar. ENCUESTA: '¿Dónde lo vio?' (Localización) y '¿Qué aspecto de la lámina le dio esa idea?' (Determinante).",
+            hints: ["Presentación ante lo nuevo / Ansiedad situacional.", "Fantasía de enfermedad.", "Popular: Mariposa o Murciélago (G)."]
+        },
+        'II': {
+            guia: "Atención al choque al rojo. Manejo de impulsos agresivos/sexuales. Indague si el color determinó la respuesta o solo la forma.",
+            hints: ["Lámina de las emociones e impulsos.", "Evaluación de FC (Control) vs CF (Labilidad).", "Integración afectiva."]
+        },
+        'III': {
+            guia: "Kinestesia humana (M). ¿Qué están haciendo las figuras? Indague percepción de movimiento humano real.",
+            hints: ["Relaciones interpersonales.", "Popular: Dos personas (G).", "Capacidad empática y vínculo social."]
+        },
+        'IV': {
+            guia: "Lámina del Padre / Autoridad. Indague claroscuro: '¿Parece que tiene volumen, es pesado o sombrío?'.",
+            hints: ["Relación con la Autoridad y la Ley.", "Sentimientos de inferioridad.", "Uso de Claroscuro (FK/k)."]
+        },
+        'V': {
+            guia: "Lámina de la Realidad. Interrogue ajuste formal. Nivel de estereotipia y popularidad.",
+            hints: ["Nivel formal esperado: F+ alto.", "IR: Puntuación clave (+2 si es la 1ra respuesta).", "Ajuste a normas."]
+        },
+        'VI': {
+            guia: "Lámina Sexual. Indague sensaciones táctiles: '¿Parece suave, rugoso, piel, alfombra?'.",
+            hints: ["Simbolismo fálico/vaginal.", "Determinante Textura (c).", "Defensas ante la intimidad."]
+        },
+        'VII': {
+            guia: "Lámina Materna. Vínculos primarios. ¿Qué relación hay entre las figuras superiores?",
+            hints: ["Vínculo temprano.", "Uso de Espacio en Blanco (S) común.", "Identificación femenina."]
+        },
+        'VIII': {
+            guia: "Láminas cromáticas. Adaptación afectiva. ¿El color facilitó su respuesta o lo descolocó?",
+            hints: ["Animales laterales (D).", "Afectividad controlada.", "Índice de Realidad (IR)."]
+        },
+        'IX': {
+            guia: "Tolerancia a la frustración. Indague cómo organiza las manchas de colores difusos.",
+            hints: ["Dificultad de síntesis del Yo.", "Angustia frente a desestructuración.", "Shock al color."]
+        },
+        'X': {
+            guia: "Fragmentación vs Integración. ¿Logra una respuesta que unifique elementos?",
+            hints: ["Pronóstico terapéutico.", "Capacidad de integración yoica final.", "Coordinación de afectos."]
+        }
+    };
+
+    laminas.forEach(l => { state.data[l] = { asoc: '', enc: '', table: [] }; });
+
+    function init() { renderSidebar(); loadLamina(0); }
+
+    function renderSidebar() {
+        document.getElementById('sidebar-laminas').innerHTML = laminas.map((l, i) => `
+            <button class="btn-lamina ${i === currentIdx ? 'btn-active' : ''}" onclick="setLaminaR('${l}')">Lámina ${l}</button>
+        `).join('');
+    }
+
+    function loadLamina(idx) {
+        saveCurrent();
+        currentIdx = idx;
+        renderSidebar();
+        const lam = laminas[idx];
+        const d = state.data[lam];
+        const soporte = motorTecnico[lam] || { guia: "Administración Estándar Ficha I.", hints: ["Sin hints específicos."] };
+
+        document.getElementById('workspace').innerHTML = `
+            <div class="panel-tecnico-soporte">
+                <div class="col-guia">
+                    <label>FICHA GUÍA I - PROCEDIMIENTO</label>
+                    <div class="txt-guia">${soporte.guia}</div>
+                </div>
+                <div class="col-hints">
+                    <label>HINTS PSICOPATOLÓGICOS (ELITE 7.0)</label>
+                    <div style="margin-top:5px;">
+                        ${soporte.hints.map(h => `<div class="item-hint">${h}</div>`).join('')}
+                    </div>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns: 320px 1fr; gap:25px;">
+                <img src="lamina_${idx+1}.jpg" style="width:100%; border:1px solid #333;" onerror="this.src='https://via.placeholder.com/320x220?text=Estímulo+${lam}';">
+                <div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:15px;">
+                        <div><label>Asociación Libre (R)</label><textarea id="r-asoc" style="height:85px;">${d.asoc}</textarea></div>
+                        <div><label>Encuesta / Interrogatorio</label><textarea id="r-enc" style="height:85px;">${d.enc}</textarea></div>
+                    </div>
+                    <table id="table-r">
+                        <thead>
+    <tr>
+        <th data-hint="Secuencia: Orden cronológico de la respuesta en la lámina.">N° R</th>
+        <th data-hint="Localización: G (Global), D (Detalle), Dd (Detalle pequeño), S (Espacio blanco).">LOC</th>
+        <th data-hint="Determinantes: M (Movimiento), F (Forma), FC (Forma-Color), CF (Color-Forma), C (Color), c (Textura), K (Claroscuro).">DET</th>
+        <th data-hint="Calidad Formal (R+): +, o, o+ (Bien vistas), u (Vaga), - (Inexacta). Valor esperado: 80-90%.">C.F.</th>
+        <th data-hint="Contenido: H (Humano), A (Animal), Pl (Planta), Obj (Objeto), Anat (Anatomía), Sex (Sexual).">CONT</th>
+        <th onclick="addRow()" style="cursor:pointer; color:#00FFFF;">+</th>
+    </tr>
+</thead>
+                        <tbody id="tbody-r"></tbody>
+                    </table>
+                </div>
+            </div>`;
+        if(d.table.length === 0) addRow(); else d.table.forEach(r => addRow(r));
+    }
+
+    function addRow(data = null) {
+        const tb = document.getElementById('tbody-r');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${tb.children.length+1}</td>
+            <td><select><option ${data?.loc=='G'?'selected':''}>G</option><option ${data?.loc=='D'?'selected':''}>D</option><option ${data?.loc=='Dd'?'selected':''}>Dd</option><option ${data?.loc=='S'?'selected':''}>S</option></select></td>
+            <td><input type="text" class="td-input" value="${data?.det||''}" placeholder="M, F, FC..."></td>
+            <td><select><option ${data?.cf=='+'?'selected':''}>+</option><option ${data?.cf=='o'?'selected':''}>o</option><option ${data?.cf=='o+'?'selected':''}>o+</option><option ${data?.cf=='-'?'selected':''}>-</option></select></td>
+            <td><input type="text" class="td-input" value="${data?.cont||''}"></td>
+            <td onclick="this.parentElement.remove()" style="color:red; cursor:pointer;">×</td>`;
+        tb.appendChild(tr);
+    }
+
+    function saveCurrent() {
+        if (!document.getElementById('r-asoc')) return;
+        const n = laminas[currentIdx];
+        state.data[n].asoc = document.getElementById('r-asoc').value;
+        state.data[n].enc = document.getElementById('r-enc').value;
+        state.data[n].table = Array.from(document.querySelectorAll('#tbody-r tr')).map(tr => {
+            const i = tr.querySelectorAll('input, select');
+            return { loc: i[0].value, det: i[1].value, cf: i[2].value, cont: i[3].value };
+        });
+    }
+
+    function setLaminaR(l) { saveCurrent(); currentIdx = laminas.indexOf(l); loadLamina(currentIdx); }
+
+    function calcularAnalisisIA() {
+        let R = 0, R_plus = 0, F_count = 0, M_count = 0, C_sum = 0, IR = 0;
+        laminas.forEach(l => {
+            state.data[l].table.forEach((row, idx) => {
+                if(!row.det) return;
+                R++;
+                const det = row.det.toUpperCase();
+                if(['+','o','o+'].includes(row.cf)) R_plus++;
+                if(det === 'F') F_count++;
+                if(det.includes('M')) M_count++;
+                if(det === 'FC') C_sum += 0.5; else if(det === 'CF') C_sum += 1; else if(det === 'C') C_sum += 1.5;
+                const c = row.cont.toLowerCase();
+                if(['III','V','VI','VIII'].includes(l) && (c.includes('mariposa') || c.includes('murcielago') || c.includes('humano') || c.includes('animal'))) IR += (idx === 0) ? 2 : 1;
+            });
+        });
+        
+        const m = { R, R_plus: R>0?((R_plus/R)*100).toFixed(1):0, F_perc: R>0?((F_count/R)*100).toFixed(1):0, IR, M_count, C_sum };
+        
+        // Lógica de Interpretación Psicopatológica Elite
+        let clinica = "";
+        if(m.R_plus >= 80) clinica += "Fuerza del Yo y Juicio de Realidad conservados. ";
+        else if(m.R_plus >= 60) clinica += "Debilitamiento del juicio de realidad. Estructura Neurótica con falla adaptativa. ";
+        else clinica += "Falla crítica en el juicio de realidad. Indicadores compatibles con Psicosis u Organicidad. ";
+
+        if(m.F_perc > 70) clinica += "Defensa obsesiva / Rigorismo cognitivo. ";
+        else if(m.F_perc < 60) clinica += "Labilidad afectiva e impulsividad. ";
+
+        if(m.IR < 5) clinica += "Desajuste social significativo (Índice de Realidad disminuido). ";
+        
+        m.interpretacion = clinica;
+        return m;
+    }
+
+    function ejecutarAnalisisIA(alertar) {
+        saveCurrent();
+        const m = calcularAnalisisIA();
+        if(alertar) alert("SÍNTESIS DE CONVERGENCIA IA:\n\n" + m.interpretacion);
+        return m;
+    }
+
+    function abrirVisorPDFElite() {
+        saveCurrent();
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const m = calcularAnalisisIA();
+        
+        // Membrete Exacto
+        doc.setFontSize(8); doc.setFont("helvetica", "bold");
+        doc.text("Sistema Elite 7.0 - Departamento de Psicodiagnóstico", 105, 10, {align:'center'});
+        doc.setFontSize(7); doc.setFont("helvetica", "normal");
+        doc.text("Dr. y Mgter Rubén M. Pereyra | Especialista en Psicoterapia Focalizada | Doctor en Neurociencias", 105, 14, {align:'center'});
+        doc.line(20, 17, 190, 17);
+
+        doc.setFontSize(14); doc.setFont("courier", "bold");
+        doc.text("INFORME DE CONVERGENCIA PSICOPATOLÓGICA", 20, 28);
+        doc.setFontSize(10);
+        doc.text(`Paciente: ${document.getElementById('pac-name').value} | Edad: ${document.getElementById('pac-age').value} | DNI: ${document.getElementById('pac-dni').value}`, 20, 36);
+        doc.line(20, 40, 190, 40);
+
+        let y = 50;
+        laminas.forEach(l => {
+            const d = state.data[l];
+            if(d.asoc) {
+                if(y > 260) { doc.addPage(); y = 20; }
+                doc.setFont("courier","bold"); doc.text(`LÁMINA ${l}:`, 20, y); y += 6;
+                doc.setFont("courier","normal");
+                const txt = doc.splitTextToSize(`R: ${d.asoc}\nEnc: ${d.enc}`, 170);
+                doc.text(txt, 20, y); y += (txt.length * 5) + 5;
+            }
+        });
+
+        if(y > 220) { doc.addPage(); y = 20; }
+        doc.line(20, y, 190, y); y += 10;
+        doc.setFont("courier","bold"); doc.text("INTERPRETACIÓN INTEGRAL IA ELITE:", 20, y); y += 8;
+        doc.setFont("courier","normal");
+        const diag = doc.splitTextToSize(m.interpretacion, 170);
+        doc.text(diag, 20, y); y += 20;
+        doc.text(`MÉTRICAS TÉCNICAS: R+:${m.R_plus}% | F%:${m.F_perc}% | IR:${m.IR} | T.V.:${m.M_count}M/${m.C_sum}C`, 20, y);
+
+        window.open(doc.output('bloburl'));
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
